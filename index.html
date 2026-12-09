@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Make Ten</title>
+<meta name="claude:search" content="Make Ten is an ad-free number matching puzzle in the style of the classic pen-and-paper game, also known as Numberama or Number Match. Tap two numbers that are equal or add up to ten and are next to each other, in a row, column, diagonal, or across a row end, to clear them, with a line showing each connection. Choose Normal, Medium, Hard or Expert boards, clear the whole board to finish a stage, and add the remaining numbers when you run out of moves. It looks like blue digits on squared notebook paper, with a dark mode.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#e6ecf3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101214" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<style>
+/* VOICE: calm, unhurried, a puzzle for a quiet moment
+   IDEA: a page of a squared school exercise book, where this game was born
+   PICTURE: the board itself, blue digits on graph paper, pen lines joining each pair
+   COLOUR and TYPE: white paper, blue grid, blue ink, pink and green highlighter; Arial throughout
+   LAYOUT: one narrow column, small header with stats, board, sticky tool bar at the thumb */
+:root{color-scheme:light dark;--bg:light-dark(#e6ecf3,#101214);--paper:light-dark(#fff,#1a1d21);--grid:light-dark(#cbdcef,#2b3139);--ink:light-dark(#1d2b48,#eceff3);--mute:light-dark(#6b7892,#8e97a4);--pen:light-dark(#2053c2,#86abff);--sel:light-dark(#ffadd4,#d9549a);--selInk:light-dark(#1d2b48,#fff);--hint:light-dark(#b5eec6,#2c7a4c);--margin:light-dark(#f0a3a3,#6e3434);--alt:light-dark(#16181c,#f4f5f7)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-mode=light]{color-scheme:light}:root[data-mode=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Arial,Helvetica,sans-serif;overflow-x:clip;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+button{font:inherit;color:inherit}
+button:focus-visible{outline:3px solid var(--pen);outline-offset:-3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:520px;width:100%;margin:0 auto;padding:14px 12px 0;flex:1}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 2px 12px;position:relative}
+.dd{position:absolute;right:2px;top:50px;background:var(--paper);border:1.5px solid var(--grid);border-radius:14px;box-shadow:0 14px 34px -10px rgba(0,0,0,.35);padding:6px;min-width:210px;z-index:4;display:none}
+.dd.on{display:block;animation:ddin .14s ease-out}
+@keyframes ddin{from{opacity:0;transform:translateY(-4px)}}
+.mi{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;border:0;background:none;padding:0 12px;border-radius:10px;font-size:16px;cursor:pointer;color:var(--ink);text-align:left}
+.mi:hover,.mi:active{background:var(--bg)}
+.mi svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+h1{font:700 30px/1 Arial,Helvetica,sans-serif;margin:0;color:var(--pen);white-space:nowrap}
+.acts{display:flex;gap:6px}
+.ib{width:44px;height:44px;border:1.5px solid var(--grid);border-radius:12px;background:var(--paper);cursor:pointer;display:grid;place-items:center;color:var(--ink);flex:none}
+.ib:active{background:var(--grid)}
+.ib svg{width:22px;height:22px;fill:currentColor;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--paper);border:1.5px solid var(--grid);border-radius:12px;margin:0 0 10px}
+.stats div{display:flex;flex-direction:column;align-items:center;padding:8px 4px 9px}
+.stats div+div{border-left:1.5px solid var(--grid)}
+.stats small{font-size:13px;color:var(--mute)}
+.stats b{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+</style>
+<div class="wrap">
+<header>
+  <h1>Make Ten</h1>
+  <button class="ib" id="menu" aria-label="Menu" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="19" r="1.3"/></svg></button>
+  <div class="dd" id="dd" role="menu">
+    <button class="mi" id="info" role="menuitem"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5h.01" stroke-width="2.6"/></svg>How to play</button>
+    <button class="mi" id="trophy" role="menuitem"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>Top scores</button>
+    <button class="mi" id="mode" role="menuitem"><svg id="micon" viewBox="0 0 24 24"></svg><span id="mlabel">Dark mode</span></button>
+  </div>
+</header>
+<div class="stats">
+  <div><small>Difficulty</small><b id="dl">Normal</b></div>
+  <div><small>Stage</small><b id="st">1</b></div>
+  <div><small>Score</small><b id="sc">0</b></div>
+</div>
+
+<style>
+.digits{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;margin:0 0 12px}
+.dg{height:28px;border:1.5px solid var(--grid);border-radius:7px;display:grid;place-items:center;font-weight:400;font-size:14px;color:var(--pen);background:var(--paper);position:relative;overflow:hidden}
+.dg.done{color:var(--mute);font-weight:400;border-style:dashed;background:none}
+.dg.done span{opacity:.55}
+.dg.done::after{content:"";position:absolute;left:-10%;right:-10%;top:50%;height:2px;margin-top:-1px;background:var(--mute);opacity:.7;transform:rotate(-42deg)}
+.dg.pop{animation:pop .6s ease-out}
+@keyframes pop{35%{transform:scale(1.22);background:var(--hint)}}
+</style>
+<div class="digits" id="dg" aria-label="Numbers left on the board"></div>
+
+<style>
+.paper{background:var(--paper);border-radius:6px;box-shadow:0 1px 0 rgba(0,0,0,.06),0 10px 30px -14px rgba(20,40,80,.35);padding:12px;position:relative}
+.bw{position:relative}
+#board{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));border-top:1px solid var(--grid);border-left:1px solid var(--grid)}
+.c,.e{aspect-ratio:1;border:0;border-right:1px solid var(--grid);border-bottom:1px solid var(--grid);background:none;padding:0}
+.c{font:700 clamp(18px,5.6vw,26px)/1 Arial,Helvetica,sans-serif;color:var(--pen);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:background .12s}
+.c.x{color:var(--mute);opacity:.2;font-weight:400;cursor:default}
+.c.j{animation:fade .4s ease-out}
+@keyframes fade{from{opacity:1;color:var(--pen)}}
+.c.alt{color:var(--alt)}
+.c.s{background:var(--sel);color:var(--selInk)}
+.c.h{background:var(--hint)}
+.c.no{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+#lk{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#lk path{fill:none;stroke:var(--pen);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;opacity:.6;stroke-dasharray:1;stroke-dashoffset:0}
+#lk circle{fill:var(--pen);opacity:.6}
+#lk .go{animation:draw .22s ease-out both,out .25s .3s forwards}
+#lk .hl{stroke:light-dark(#22894f,#7fe0a6);animation:draw .3s ease-out both}
+#lk .dot{animation:out .25s .3s forwards}
+@keyframes draw{from{stroke-dashoffset:1}}
+@keyframes out{to{opacity:0}}
+.msg{min-height:22px;margin:8px 4px 0;font-size:14px;color:var(--mute);font-weight:700;text-align:center}
+</style>
+<div class="paper"><div class="bw"><div id="board" role="grid" aria-label="Number board"></div><svg id="lk" aria-hidden="true"></svg></div></div>
+<p class="msg" id="msg" aria-live="polite"></p>
+
+
+</div>
+
+<style>
+.bar{position:sticky;bottom:0;margin-top:auto;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-top:1px solid var(--grid);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+.bar>div{max-width:400px;margin:0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:0 12px}
+.t{border:0;background:none;border-radius:12px;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;font-weight:700;cursor:pointer;position:relative;color:var(--ink)}
+.t:active{background:var(--grid)}
+.t svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.t:disabled{opacity:.35;cursor:default}
+.badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--pen);color:var(--paper);font-size:12px;min-width:20px;height:20px;border-radius:10px;display:grid;place-items:center;padding:0 5px}
+.pulse{animation:pulse .7s 3}
+@keyframes pulse{50%{background:var(--hint)}}
+</style>
+<nav class="bar"><div>
+  <button class="t" id="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New</button>
+  <button class="t" id="add"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 15h8"/><path d="M17 13v7M14 17l3 3 3-3"/></svg>Add<span class="badge" id="ad">5</span></button>
+  <button class="t" id="hint"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>Hint</button>
+  <button class="t" id="undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo</button>
+</div></nav>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(10,15,25,.5);display:none;place-items:center;padding:20px;z-index:5}
+.ov.on{display:grid}
+.card{background:var(--paper);border-radius:14px;padding:24px 22px 18px;max-width:340px;width:100%;text-align:center;box-shadow:0 20px 50px -10px rgba(0,0,0,.4)}
+.card h2{font:700 26px/1.1 Arial,Helvetica,sans-serif;color:var(--pen);margin:0 0 6px}
+.card p{margin:0 0 18px;color:var(--mute);font-weight:700}
+.card .row{display:grid;gap:8px}
+.btn{min-height:48px;border-radius:12px;border:0;font-weight:700;font-size:16px;cursor:pointer;background:var(--pen);color:var(--paper);padding:8px 12px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.btn small{font-size:13px;font-weight:400;opacity:.85}
+.btn.alt{background:none;color:var(--ink);border:2px solid var(--grid)}
+.btn.cur{outline:3px solid var(--sel);outline-offset:2px}
+</style>
+<div class="ov" id="ov" role="dialog" aria-modal="true"><div class="card"><h2 id="ovt"></h2><p id="ovp"></p><div class="row" id="ovb"></div></div></div>
+
+<style>
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--bg);padding:4px;border-radius:12px;margin:10px 0 8px}
+.tab{border:0;background:none;min-height:44px;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer;color:var(--mute)}
+.tab.on{background:var(--paper);color:var(--pen);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.sbl{list-style:none;margin:0 0 14px;padding:0;text-align:left;max-height:52vh;overflow:auto}
+.sbl li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 8px;border-bottom:1px solid var(--grid)}
+.sbl .rk{color:var(--mute);font-weight:700;text-align:right}
+.sbl .sv{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.sbl .meta{color:var(--mute);font-size:13px;text-align:right;white-space:nowrap}
+.sbl li.now{background:color-mix(in srgb,var(--sel) 35%,transparent);border-radius:8px;border-bottom-color:transparent}
+.sbl .empty{display:block;color:var(--mute);text-align:center;padding:22px 0;border:0}
+</style>
+<style>
+.hto ul{text-align:left;margin:4px 0 16px;padding-left:20px;font-size:15px;max-height:55vh;overflow:auto}
+.hto li{margin:6px 0}
+</style>
+<div class="ov" id="hto" role="dialog" aria-modal="true" aria-labelledby="htt"><div class="card hto"><h2 id="htt">How to play</h2><ul>
+    <li>Clear pairs that are equal (7 and 7) or add up to 10 (3 and 7).</li>
+    <li>The two numbers must touch in a row, column or diagonal, or run on from the end of one row to the start of the next. Cleared squares between them don't block.</li>
+    <li>Empty a whole row and it disappears. The 1 to 9 strip at the top crosses off each number once none are left on the board.</li>
+    <li>Stuck? Tap Add to copy every remaining number onto the end. You get 5 per stage (3 on Expert).</li>
+    <li>Scoring: 1 for touching pairs, 4 for pairs across gaps, 10 per row, 150 per stage. Each difficulty keeps its own best scores.</li>
+  </ul><div class="row"><button class="btn alt" id="htx">Close</button></div></div></div>
+<div class="ov" id="sbo" role="dialog" aria-modal="true" aria-labelledby="sbt"><div class="card"><h2 id="sbt">Top scores</h2><div class="tabs" id="tabs"></div><ol class="sbl" id="sbl"></ol><div class="row"><button class="btn alt" id="sbx">Close</button></div></div></div>
+
+<script>
+{
+const W=9,KEY='taketen-v1',DIRS=[1,9,10,8];
+const DIFF={
+  normal:{name:'Normal',adds:5,sub:'Plenty of pairs to start'},
+  medium:{name:'Medium',adds:5,few:[4,5],side:2,sub:'4 or 5 pairs to start'},
+  hard:{name:'Hard',adds:5,few:[2,3],side:1,sub:'Only 2 or 3 pairs to start'},
+  expert:{name:'Expert',adds:3,few:[1,1],side:1,sub:'1 starting pair and only 3 Adds'}
+};
+let a=[],score=0,best={normal:0,medium:0,hard:0,expert:0},stage=1,diff='normal',adds=5,sel=-1,hist=[],hint=null,just=new Set(),pending=null,uid=0,gid=null,slots={},scores=[],sbTab='normal';
+const $=id=>document.getElementById(id);
+const board=$('board'),lk=$('lk');
+const cell=(v,g=0)=>({v,x:false,g,id:++uid});
+const fits=(p,q)=>p===q||p+q===10;
+const rnd=arr=>arr[Math.floor(Math.random()*arr.length)];
+const D=()=>DIFF[diff]||DIFF.normal;
+
+function nextOpen(i,d){
+  let c=i%W,k=i;
+  for(;;){
+    if(d===1)k++;
+    else if(d===9)k+=9;
+    else if(d===10){if(++c>8)return -1;k+=10}
+    else{if(--c<0)return -1;k+=8}
+    if(k>=a.length)return -1;
+    if(!a[k].x)return k;
+  }
+}
+function link(i,j){const lo=Math.min(i,j),hi=Math.max(i,j);return DIRS.find(d=>nextOpen(lo,d)===hi)}
+function canMatch(i,j){return i!==j&&!a[i].x&&!a[j].x&&fits(a[i].v,a[j].v)&&link(i,j)!==undefined}
+function moves(limit){
+  const out=[];
+  for(let i=0;i<a.length;i++){if(a[i].x)continue;
+    for(const d of DIRS){const j=nextOpen(i,d);
+      if(j>=0&&fits(a[i].v,a[j].v)){out.push([i,j]);if(out.length>=limit)return out}}}
+  return out;
+}
+
+/* Built boards: no touching pairs, a few starting pairs in mixed directions with only
+   one or two side by side, and each starting pair hides a follow-up pair that opens
+   once it's cleared (often vertical, diagonal or across a row end) */
+const BACK=[[1,0],[9,0],[10,-1],[8,1]];
+function back(i,s){const [d,dc]=BACK[s];const k=i-d,c2=i%W+dc;return k>=0&&c2>=0&&c2<=8?k:-1}
+function prevOpen(i,d){
+  let c=i%W,k=i;
+  for(;;){
+    if(d===1)k--;
+    else if(d===9)k-=9;
+    else if(d===10){if(--c<0)return -1;k-=10}
+    else{if(++c>8)return -1;k-=8}
+    if(k<0)return -1;
+    if(!a[k].x)return k;
+  }
+}
+const side=([i,j])=>j-i===1&&Math.floor(i/W)===Math.floor(j/W);
+function unlocks(pr){
+  const before=new Set(moves(999).map(m=>m.join()));
+  a[pr[0]].x=a[pr[1]].x=true;
+  const out=moves(999).filter(m=>!before.has(m.join()));
+  a[pr[0]].x=a[pr[1]].x=false;
+  return out;
+}
+function genFew(n,lo,hi,maxSide){
+  const ALL=[1,2,3,4,5,6,7,8,9];
+  for(let t=0;t<800;t++){
+    a=[];
+    for(let i=0;i<n;i++){
+      const c=i%W,bad=new Set();
+      [i-1,i-9,c>0?i-10:-1,c<8?i-8:-1].forEach(k=>{if(k>=0){bad.add(a[k].v);bad.add(10-a[k].v)}});
+      const ok=ALL.filter(v=>!bad.has(v));
+      a.push(cell(rnd(ok.length?ok:ALL)));
+    }
+    const target=lo+Math.floor(Math.random()*(hi-lo+1));
+    const okSet=()=>{const mv=moves(99);return mv.length<=target&&mv.filter(side).length<=maxSide};
+    let m=0;
+    for(let g=0;g<120&&m<target;g++){
+      const i=1+Math.floor(Math.random()*(n-1)),k=back(i,Math.floor(Math.random()*4));
+      if(k<0)continue;
+      const old=a[i].v,nv=Math.random()<.5?a[k].v:10-a[k].v;if(nv===old)continue;
+      a[i].v=nv;if(okSet())m=moves(99).length;else a[i].v=old;
+    }
+    if(m<lo||m>hi)continue;
+    const start=moves(99),key=start.map(p=>p.join()).join('|');
+    let good=true;
+    for(const pr of start){
+      if(unlocks(pr).length)continue;
+      let done=false;
+      for(let g=0;g<60&&!done;g++){
+        const mm=pr[Math.floor(Math.random()*2)],d=DIRS[Math.floor(Math.random()*4)];
+        a[pr[0]].x=a[pr[1]].x=true;
+        const p=prevOpen(mm,d),q=nextOpen(mm,d);
+        a[pr[0]].x=a[pr[1]].x=false;
+        if(p<0||q<0)continue;
+        const tgt=Math.random()<.5?q:p,oth=tgt===q?p:q;
+        const old=a[tgt].v,nv=Math.random()<.5?a[oth].v:10-a[oth].v;if(nv===old)continue;
+        a[tgt].v=nv;
+        if(moves(99).map(p=>p.join()).join('|')===key&&unlocks(pr).length)done=true;else a[tgt].v=old;
+      }
+      if(!done){good=false;break}
+    }
+    if(good&&start.every(pr=>unlocks(pr).length)&&new Set(a.map(c=>c.v)).size===9)return;
+  }
+}
+function newBoard(){
+  adds=D().adds;hist=[];sel=-1;hint=null;just.clear();
+  const n=27+Math.min(stage-1,9);
+  if(D().few)genFew(n,D().few[0],D().few[1],D().side);
+  else do{a=Array.from({length:n},()=>cell(1+Math.floor(Math.random()*9)))}while(moves(4).length<4||left().size<9);
+  render();save();
+}
+function snap(){hist.push(JSON.stringify({a:a.map(c=>[c.v,c.x?1:0,c.g||0]),score,adds}));if(hist.length>200)hist.shift()}
+function restore(s){const o=JSON.parse(s);a=o.a.map(([v,x,g])=>({v,x:!!x,g:+g||0,id:++uid}));score=o.score;adds=o.adds}
+
+function say(t){$('msg').textContent=t}
+function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}}
+
+function drawLink(i,j,cls){
+  const lo=Math.min(i,j),hi=Math.max(i,j),A=board.children[lo],B=board.children[hi];
+  if(!A||!B)return;
+  const R=lk.getBoundingClientRect(),bR=board.getBoundingClientRect();
+  const ctr=el=>{const r=el.getBoundingClientRect();return[r.left-R.left+r.width/2,r.top-R.top+r.height/2]};
+  const [x1,y1]=ctr(A),[x2,y2]=ctr(B);
+  const wrap=link(lo,hi)===1&&Math.floor(lo/W)!==Math.floor(hi/W);
+  const d=wrap?`M${x1} ${y1}H${bR.right-R.left-2}M${bR.left-R.left+2} ${y2}H${x2}`:`M${x1} ${y1}L${x2} ${y2}`;
+  const dc=cls==='go'?' class="dot"':'';
+  const g=document.createElementNS('http://www.w3.org/2000/svg','g');
+  g.setAttribute('class','k-'+cls);
+  g.innerHTML=`<path class="${cls}" d="${d}" pathLength="1"/><circle${dc} cx="${x1}" cy="${y1}" r="5"/><circle${dc} cx="${x2}" cy="${y2}" r="5"/>`;
+  lk.querySelectorAll('.k-hl').forEach(n=>n.remove());
+  lk.appendChild(g);
+  if(cls==='go')setTimeout(()=>g.remove(),650);
+}
+
+/* pad the paper with empty rows so the board reaches down toward the tool bar */
+let lastFit=0;
+function fitRows(){
+  const first=board.firstElementChild;
+  const cellH=first?first.getBoundingClientRect().height:40;
+  const top=board.getBoundingClientRect().top+window.scrollY;
+  const under=$('msg').getBoundingClientRect().bottom+10-board.getBoundingClientRect().bottom;
+  const avail=window.innerHeight-top-under-document.querySelector('.bar').offsetHeight;
+  return lastFit=Math.max(6,Math.min(20,Math.floor(avail/Math.max(cellH,20))));
+}
+const left=()=>new Set(a.filter(c=>!c.x).map(c=>c.v));
+let pops=new Set();
+function render(){
+  const lf=left();
+  $('dg').innerHTML=[1,2,3,4,5,6,7,8,9].map(d=>`<div class="dg${lf.has(d)?'':' done'}${pops.has(d)?' pop':''}" aria-label="${d}${lf.has(d)?'':' cleared'}"><span>${d}</span></div>`).join('');
+  pops=new Set();
+  const hs=hint?new Set(hint):null;
+  let h=a.map((c,i)=>c.x
+    ?`<button class="c x${just.has(c.id)?' j':''}" tabindex="-1" aria-label="cleared ${c.v}" data-i="${i}" data-id="${c.id}">${c.v}</button>`
+    :`<button class="c${c.g%2?' alt':''}${i===sel?' s':''}${hs&&hs.has(i)?' h':''}" aria-label="${c.v}" data-i="${i}" data-id="${c.id}">${c.v}</button>`).join('');
+  const total=Math.max(Math.ceil(a.length/W)*W,W*fitRows());
+  h+='<span class="e"></span>'.repeat(total-a.length);
+  board.innerHTML=h;
+  just.clear();
+  lk.querySelectorAll('.k-hl').forEach(n=>n.remove());
+  if(hint)drawLink(hint[0],hint[1],'hl');
+  best[diff]=Math.max(best[diff]||0,score);
+  $('st').textContent=stage;$('sc').textContent=score;$('dl').textContent=D().name;
+  $('ad').textContent=adds;$('add').disabled=adds<=0;$('undo').disabled=!hist.length;
+}
+
+/* each difficulty keeps its own game in progress */
+const pack=()=>({a:a.map(c=>[c.v,c.x?1:0,c.g||0]),score,stage,adds,gid,hist:hist.slice(-100)});
+function validSlot(o){return o&&Array.isArray(o.a)&&o.a.length&&o.a.every(p=>Array.isArray(p)&&p[0]>=1&&p[0]<=9)}
+function unpack(o,k){
+  a=o.a.map(([v,x,g])=>({v:+v,x:!!x,g:+g||0,id:++uid}));
+  score=+o.score||0;stage=+o.stage||1;adds=Math.max(0,Math.min(DIFF[k].adds,+o.adds||0));
+  gid=typeof o.gid==='string'?o.gid:null;hist=Array.isArray(o.hist)?o.hist.filter(h=>typeof h==='string'):[];
+  sel=-1;hint=null;just.clear();
+}
+function save(){slots[diff]=pack();try{localStorage.setItem(KEY,JSON.stringify({v:2,cur:diff,slots,best}))}catch(e){};record()}
+
+/* scoreboard: one entry per game, kept up to date as the game goes */
+const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function loadScores(){
+  let s=null;try{s=JSON.parse(localStorage.getItem(KEY+'-scores'))}catch(e){}
+  if(!Array.isArray(s)){s=[];for(const k in best)if(best[k]>0)s.push({id:'old-'+k,d:k,s:best[k],st:0,t:0})}
+  scores=s.filter(e=>e&&DIFF[e.d]&&typeof e.s==='number');saveScores();
+}
+function saveScores(){try{localStorage.setItem(KEY+'-scores',JSON.stringify(scores))}catch(e){}}
+function record(){
+  if(!gid)return;
+  let e=scores.find(x=>x.id===gid);
+  if(!e){if(score<=0)return;e={id:gid,t:Date.now()};scores.push(e)}
+  e.s=score;e.st=stage;e.d=diff;
+  const keep=new Set();
+  for(const k in DIFF)scores.filter(x=>x.d===k).sort((p,q)=>q.s-p.s).slice(0,25).forEach(x=>keep.add(x));
+  scores=scores.filter(x=>keep.has(x)||x.id===gid);
+  saveScores();
+}
+function fmtDate(t){if(!t)return 'Earlier';const d=new Date(t),o={month:'short',day:'numeric'};if(d.getFullYear()!==new Date().getFullYear())o.year='numeric';return d.toLocaleDateString(undefined,o)}
+function drawScores(){
+  $('tabs').innerHTML=Object.keys(DIFF).map(k=>`<button class="tab${k===sbTab?' on':''}" data-k="${k}" aria-pressed="${k===sbTab}">${DIFF[k].name}</button>`).join('');
+  const list=scores.filter(x=>x.d===sbTab).sort((p,q)=>q.s-p.s||q.t-p.t).slice(0,10);
+  $('sbl').innerHTML=list.length?list.map((x,i)=>`<li class="${x.id===gid?'now':''}"><span class="rk">${i+1}</span><span class="sv">${+x.s}</span><span class="meta">${x.id===gid?'This game':(x.st?'Stage '+(+x.st)+' &middot; ':'')+fmtDate(x.t)}</span></li>`).join('')
+    :`<li class="empty">No ${DIFF[sbTab].name} games yet.</li>`;
+}
+function openScores(){settle();sbTab=diff;drawScores();$('sbo').classList.add('on');$('sbx').focus()}
+function load(){
+  try{const o=JSON.parse(localStorage.getItem(KEY));
+    if(!o)return false;
+    if(typeof o.best==='number')best.normal=o.best;
+    else if(o.best&&typeof o.best==='object')for(const k in best)best[k]=+o.best[k]||0;
+    if(o.v===2&&o.slots&&typeof o.slots==='object'){for(const k in DIFF)if(validSlot(o.slots[k]))slots[k]=o.slots[k];if(DIFF[o.cur])diff=o.cur}
+    else if(validSlot(o)){const k=DIFF[o.diff]?o.diff:'normal';slots[k]=o;diff=k}
+    if(!slots[diff])return false;
+    unpack(slots[diff],diff);return true;
+  }catch(e){return false}
+}
+
+const slow=()=>!matchMedia('(prefers-reduced-motion:reduce)').matches;
+function match(i,j){
+  settle();snap();
+  const d=link(i,j),gap=Math.abs(j-i)!==d,before=left();
+  a[i].x=a[j].x=true;just.add(a[i].id);just.add(a[j].id);
+  score+=gap?4:1;sel=-1;hint=null;buzz(12);
+  const after=left(),gone=[...before].filter(v=>!after.has(v));
+  pops=new Set(gone);
+  say(gone.length&&after.size?`All ${gone.join('s and ')}s cleared!`:gap?'+4 across a gap':'+1');
+  render();
+  a[i].x=a[j].x=false;drawLink(i,j,'go');a[i].x=a[j].x=true;
+  const full=[];for(let r=0;r*W<a.length;r++)if(a.slice(r*W,r*W+W).every(c=>c.x))full.push(r);
+  if(full.length)pending=setTimeout(settle,slow()?480:0);
+  else{check();save()}
+}
+/* emptied rows fold away after a short beat, or at once if you tap again first */
+function settle(){
+  if(!pending)return;
+  clearTimeout(pending);pending=null;
+  const rows=[];for(let r=0;r*W<a.length;r++)rows.push(a.slice(r*W,r*W+W));
+  const keep=rows.filter(row=>!row.every(c=>c.x)),gone=rows.length-keep.length;
+  if(gone){a=keep.flat();score+=10*gone;say(`+${10*gone} row${gone>1?'s':''} cleared`);buzz([10,40,10])}
+  lk.innerHTML='';render();check();save();
+}
+
+function check(){
+  if(!a.length){
+    score+=150;render();save();
+    show(`Stage ${stage} cleared`,`+150 bonus. Score ${score}.`,[['Next stage',()=>{stage++;newBoard();say('')}]]);
+    return;
+  }
+  if(!moves(1).length){
+    if(adds>0){say('No pairs left. Tap Add.');const b=$('add');b.classList.remove('pulse');void b.offsetWidth;b.classList.add('pulse')}
+    else{
+      const opts=[['Retry this stage',()=>{score=0;gid=nid();newBoard();say('')}],['New game',()=>setTimeout(pickNew,0),1]];
+      if(hist.length)opts.unshift(['Go back and undo',()=>{restore(hist.pop());sel=-1;hint=null;render();save();say('Undone. Tap Undo again to go back further.')},0,'Return to the board and rewind your moves']);
+      show('Out of moves',`Score ${score}. Best on ${D().name}: ${best[diff]}.`,opts);
+    }
+  }
+}
+
+function show(t,p,btns){
+  $('ovt').textContent=t;$('ovp').textContent=p;
+  const box=$('ovb');box.innerHTML='';
+  btns.forEach(([label,fn,alt,sub,cur])=>{const b=document.createElement('button');b.className='btn'+(alt?' alt':'')+(cur?' cur':'');
+    const s=document.createElement('span');s.textContent=label;b.appendChild(s);
+    if(sub){const m=document.createElement('small');m.textContent=sub;b.appendChild(m)}
+    b.onclick=()=>{$('ov').classList.remove('on');fn()};box.appendChild(b)});
+  $('ov').classList.add('on');(box.querySelector('.cur')||box.firstChild).focus();
+}
+function startFresh(k){diff=k;stage=1;score=0;gid=nid();newBoard();say(`New ${DIFF[k].name} game`)}
+function resume(k){save();diff=k;unpack(slots[k],k);render();save();say(`Back to your ${DIFF[k].name} game`);check()}
+function pickNew(){
+  const opts=Object.keys(DIFF).map(k=>{
+    const sl=k!==diff&&slots[k];
+    const sub=k===diff?'Playing now. Tap to start over':sl?`In progress: stage ${+sl.stage||1}, ${+sl.score||0} points`:DIFF[k].sub;
+    return[DIFF[k].name,()=>{
+      if(!sl){startFresh(k);return}
+      setTimeout(()=>show(`${DIFF[k].name} game in progress`,`Stage ${+sl.stage||1}, ${+sl.score||0} points.`,[
+        ['Continue',()=>resume(k),0,'Pick up where you left off'],
+        ['Start over',()=>startFresh(k),1,'Fresh board, this game stays on the scoreboard'],
+        ['Cancel',()=>{},1]]),0);
+    },0,sub,k===diff];
+  });
+  opts.push(['Cancel',()=>{},1]);
+  show('New game','Pick a difficulty.',opts);
+}
+
+board.addEventListener('click',e=>{
+  const b=e.target.closest('button.c');if(!b||$('ov').classList.contains('on'))return;
+  const id=+b.dataset.id;settle();
+  const i=a.findIndex(c=>c.id===id);if(i<0||a[i].x)return;
+  hint=null;
+  if(sel<0||sel===i){sel=sel===i?-1:i;render();return}
+  if(canMatch(sel,i)){match(sel,i);return}
+  const prev=sel;sel=i;render();
+  [prev,i].forEach(k=>board.children[k]&&board.children[k].classList.add('no'));
+  say(fits(a[prev].v,a[i].v)?'Those two are not connected':'Pairs must match or make 10');
+});
+
+$('undo').onclick=()=>{settle();if(!hist.length)return;restore(hist.pop());sel=-1;hint=null;say('Undone');render();save()};
+$('hint').onclick=()=>{
+  settle();const m=moves(1);
+  if(m.length){hint=m[0];sel=-1;render();say('Try these two');board.children[m[0][0]].scrollIntoView({block:'nearest',behavior:'smooth'})}
+  else check();
+};
+$('add').onclick=()=>{
+  settle();if(adds<=0)return;snap();
+  const ng=a.reduce((m,c)=>Math.max(m,c.g||0),0)+1;
+  const rest=a.filter(c=>!c.x).map(c=>cell(c.v,ng));
+  a=a.concat(rest);adds--;sel=-1;hint=null;say(`Added ${rest.length} numbers`);render();save();
+  board.children[a.length-1]&&board.children[a.length-1].scrollIntoView({block:'nearest',behavior:'smooth'});
+  if(!moves(1).length&&adds===0)check();
+};
+$('new').onclick=()=>{settle();pickNew()};
+$('trophy').onclick=openScores;
+const dd=$('dd'),mb=$('menu');
+function menu(on){dd.classList.toggle('on',on);mb.setAttribute('aria-expanded',on)}
+mb.onclick=e=>{e.stopPropagation();menu(!dd.classList.contains('on'))};
+dd.addEventListener('click',()=>menu(false));
+document.addEventListener('click',e=>{if(dd.classList.contains('on')&&!dd.contains(e.target)&&e.target!==mb)menu(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
+$('info').onclick=()=>{$('hto').classList.add('on');$('htx').focus()};
+$('htx').onclick=()=>$('hto').classList.remove('on');
+$('hto').addEventListener('click',e=>{if(e.target.id==='hto')$('hto').classList.remove('on')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('hto').classList.remove('on')});
+$('sbx').onclick=()=>$('sbo').classList.remove('on');
+$('sbo').addEventListener('click',e=>{if(e.target.id==='sbo')$('sbo').classList.remove('on')});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b){sbTab=b.dataset.k;drawScores()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('sbo').classList.contains('on'))$('sbo').classList.remove('on')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('ov').classList.contains('on')&&$('ovb').children.length>1)$('ovb').lastChild.click()});
+const ro=new ResizeObserver(()=>{if(hint&&!pending)render()});ro.observe(board);
+window.addEventListener('resize',()=>{const f=lastFit;if(!pending&&fitRows()!==f)render()});
+
+const MOON='<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>';
+const SUN='<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
+function isDark(){const d=document.documentElement.dataset;const m=d.mode||d.theme;return m?m==='dark':matchMedia('(prefers-color-scheme: dark)').matches}
+function setMode(m){
+  if(m)document.documentElement.dataset.mode=m;
+  const dark=isDark();
+  $('micon').innerHTML=dark?SUN:MOON;
+  $('mlabel').textContent=dark?'Light mode':'Dark mode';
+}
+try{setMode(localStorage.getItem(KEY+'-mode'))}catch(e){setMode(null)}
+$('mode').onclick=()=>{const m=isDark()?'light':'dark';setMode(m);try{localStorage.setItem(KEY+'-mode',m)}catch(e){}};
+
+const had=load();loadScores();
+if(had){if(!gid){gid=nid();save()}render();check()}else{gid=nid();newBoard()}
+{const f=lastFit;if(fitRows()!==f)render()}
+}
+</script>
+<script>
+if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
+</script>
+</body>
+</html>
